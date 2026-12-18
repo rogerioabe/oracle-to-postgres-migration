@@ -1,0 +1,54 @@
+# Oracle to PostgreSQL migration — a legacy helpdesk, end to end
+
+Migrating a legacy multi-customer helpdesk from Oracle to PostgreSQL 18, step by step:
+assessment, schema conversion, PL/SQL conversion, behavior tests, data migration with AWS DMS and cutover.
+Every step has a measured result and a check that proves it, on both databases.
+
+The migrated database is the source of the final project of the lab, a secure RAG platform on PostgreSQL
+(embeddings, row-level security per customer). The lab infrastructure lives in [lab-dba](https://github.com/rogerioabe/lab-dba).
+
+## Steps
+
+| Step | Folder | Status | Result |
+|---|---|---|---|
+| Assessment | [`01-assessment`](01-assessment/) | Done | Ora2Pg level B-5; the report misses the autonomous transaction and maps money to `bigint`; realistic effort 3 to 5 person-days |
+| Schema conversion | [`02-schema`](02-schema/) | Done | Types decided from the data, identity instead of sequence + trigger; Oracle and PostgreSQL match on every check, `SUM(cost)` to the cent |
+| PL/SQL conversion | `03-code` | Next | Package with session state, autonomous transaction, global temporary table, scheduler job |
+| Behavior tests | `04-behavior` | Planned | One test per difference: empty string vs NULL, `DATE`, `NUMBER`, transactions |
+| Data migration | `05-dms` | Planned | AWS DMS full load + CDC to RDS PostgreSQL |
+| Validation | `06-validation` | Planned | Row counts and checksums |
+| Performance | `07-performance` | Planned | Statistics and implicit type conversions after the migration |
+| Cutover | `08-cutover` | Planned | Controlled switch with a tested rollback plan |
+
+## The source system
+
+A helpdesk shared by several customers: tickets, comments, a knowledge base, an audit log, and a PL/SQL
+package that opens and closes tickets. The schema was built with the features that make real migrations hard:
+
+| Oracle feature | Why it matters |
+|---|---|
+| `NUMBER` without precision for money | Converted to an integer by default |
+| `DATE` with time, `SYSDATE` | Different types and time semantics in PostgreSQL |
+| Package variables (session state) | No packages in PostgreSQL |
+| `PRAGMA AUTONOMOUS_TRANSACTION` | No direct equivalent |
+| Global temporary table | Not exported |
+| `CONNECT BY`, `(+)`, `DECODE` | Rewritten as `WITH RECURSIVE`, `LEFT JOIN`, `CASE` |
+| `DBMS_SCHEDULER` job | Needs another scheduler |
+| `''` stored as NULL | Behaves differently on new inserts |
+
+## Environment
+
+| Component | Where |
+|---|---|
+| Oracle AI Database 26ai Free (23.26.4) | Podman container on the `ora` VM of [lab-dba](https://github.com/rogerioabe/lab-dba) |
+| Ora2Pg 25.0 | Same VM, with Oracle Instant Client 23 |
+| PostgreSQL 18 | Test target on the same VM; RDS PostgreSQL for the DMS steps |
+
+## Security by default
+
+- No password in files or literal SQL: passwords are typed with `read -rsp`, the SQL*Plus `PASSWORD` command or `\password`.
+- The Oracle container password is a podman secret; the listener is bound to `127.0.0.1`.
+- Object owners cannot log in: `HELPDESK` is a schema-only account (`NO AUTHENTICATION`); `helpdesk_owner` is `NOLOGIN`
+  and objects are created through `SET ROLE`.
+- The assessment account has only dictionary access, `READ` and `FLASHBACK`: it reads a consistent snapshot and cannot lock rows.
+- Exported data files are not committed; every push is checked with gitleaks.
