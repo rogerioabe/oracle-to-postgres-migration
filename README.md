@@ -14,7 +14,7 @@ The migrated database is the source of the final project of the lab, a secure RA
 | Assessment | [`01-assessment`](01-assessment/) | Done | Ora2Pg level B-5; the report misses the autonomous transaction and maps money to `bigint`; realistic effort 3 to 5 person-days |
 | Schema conversion | [`02-schema`](02-schema/) | Done | Types decided from the data, identity instead of sequence + trigger; Oracle and PostgreSQL match on every check, `SUM(cost)` to the cent |
 | PL/SQL conversion | [`03-code`](03-code/) | Done | Package as a schema with definer rights; session state, autonomous transaction and global temporary table redesigned; each change proven by a test |
-| Behavior tests | `04-behavior` | Planned | One test per difference: empty string vs NULL, `DATE`, `NUMBER`, transactions |
+| Behavior tests | [`04-behavior`](04-behavior/) | Done | Eight differences proven on both databases; empty strings blocked again with CHECK constraints; converted code scanned |
 | Data migration | `05-dms` | Planned | AWS DMS full load + CDC to RDS PostgreSQL |
 | Validation | `06-validation` | Planned | Row counts and checksums |
 | Performance | `07-performance` | Planned | Statistics and implicit type conversions after the migration |

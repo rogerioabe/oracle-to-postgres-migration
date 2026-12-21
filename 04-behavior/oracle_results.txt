@@ -1,0 +1,64 @@
+
+=== 1. Empty string ===
+
+EMPTY_ST
+--------
+NULL
+
+=== 2. Empty string in a NOT NULL column ===
+INSERT INTO helpdesk.agents (agent_id, email, full_name) VALUES (99, 'test@helpdesk.example', '')
+                                                                                              *
+ERROR at line 1:
+ORA-01400: cannot insert NULL into ("HELPDESK"."AGENTS"."FULL_NAME")
+Help: https://docs.oracle.com/error-help/db/ora-01400/
+
+
+
+Rollback complete.
+
+=== 3. Concatenation with NULL ===
+
+CONCAT_RESU
+-----------
+ticket 1001
+
+=== 4. Integer division ===
+
+  DIVISION
+----------
+       3.5
+
+=== 5. Date plus a number ===
+
+OPENED_AT NEXT_DAY
+--------- ---------
+26-NOV-26 27-NOV-26
+
+=== 6. Current time inside a transaction ===
+seconds between the two SYSDATE calls: 2
+
+PL/SQL procedure successfully completed.
+
+=== 7. Statement after an error in the same transaction ===
+INSERT INTO helpdesk.tickets (customer_id, subject) VALUES (999, 'no such customer')
+*
+ERROR at line 1:
+ORA-02291: integrity constraint (HELPDESK.SYS_C008940) violated - parent key
+not found
+Help: https://docs.oracle.com/error-help/db/ora-02291/
+
+
+
+STILL_WORKS
+-----------
+	200
+
+
+Rollback complete.
+
+=== 8. FROM dual ===
+
+ FROM_DUAL
+----------
+	 1
+

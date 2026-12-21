@@ -1,0 +1,60 @@
+=== 1. Empty string ===
+ empty_string 
+--------------
+ NOT NULL
+(1 row)
+
+=== 2. Empty string in a NOT NULL column ===
+BEGIN
+INSERT 0 1
+ agent_id | full_name | length 
+----------+-----------+--------
+       99 |           |      0
+(1 row)
+
+ROLLBACK
+=== 3. Concatenation with NULL ===
+ concat_result 
+---------------
+ 
+(1 row)
+
+=== 4. Integer division ===
+ division 
+----------
+        3
+(1 row)
+
+=== 5. Timestamp plus a number ===
+psql:<stdin>:20: ERROR:  operator does not exist: timestamp without time zone + integer
+LINE 1: SELECT opened_at, opened_at + 1 AS next_day FROM helpdesk.ti...
+                                    ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+=== 6. Current time inside a transaction ===
+BEGIN
+             now_1             |            clock_1            
+-------------------------------+-------------------------------
+ 2026-12-21 10:50:22.016867+00 | 2026-12-21 10:50:22.018359+00
+(1 row)
+
+ pg_sleep 
+----------
+ 
+(1 row)
+
+             now_2             |            clock_2            
+-------------------------------+-------------------------------
+ 2026-12-21 10:50:22.016867+00 | 2026-12-21 10:50:24.026517+00
+(1 row)
+
+COMMIT
+=== 7. Statement after an error in the same transaction ===
+BEGIN
+psql:<stdin>:31: ERROR:  insert or update on table "tickets" violates foreign key constraint "sys_c008940"
+DETAIL:  Key (customer_id)=(999) is not present in table "customers".
+psql:<stdin>:32: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK
+=== 8. FROM dual ===
+psql:<stdin>:36: ERROR:  relation "dual" does not exist
+LINE 1: SELECT 1 AS from_dual FROM dual;
+                                   ^
