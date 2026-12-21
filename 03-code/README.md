@@ -10,6 +10,7 @@ Every decision that changes behavior is proven by a test.
 | `api.sql` | Final PL/pgSQL version: schema `helpdesk_api`, definer rights, fixed `search_path` |
 | `grants.sql` | Application role `helpdesk_app`: executes the public API only; `PUBLIC` executes nothing |
 | `tests.sh` | Five behavior tests with the expected result of each block |
+| `search_path_attack.sql` | Self-contained demo: a SECURITY DEFINER routine without a pinned search_path, hijacked with temporary tables, and the fix |
 
 ## Decisions
 
