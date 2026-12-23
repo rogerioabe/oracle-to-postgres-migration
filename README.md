@@ -15,7 +15,7 @@ The migrated database is the source of the final project of the lab, a secure RA
 | Schema conversion | [`02-schema`](02-schema/) | Done | Types decided from the data, identity instead of sequence + trigger; Oracle and PostgreSQL match on every check, `SUM(cost)` to the cent |
 | PL/SQL conversion | [`03-code`](03-code/) | Done | Package as a schema with definer rights; session state, autonomous transaction and global temporary table redesigned; each change proven by a test |
 | Behavior tests | [`04-behavior`](04-behavior/) | Done | Eight differences proven on both databases; empty strings blocked again with CHECK constraints; converted code scanned |
-| Data migration | `05-dms` | Planned | AWS DMS full load + CDC to RDS PostgreSQL |
+| Data migration | [`05-dms`](05-dms/) | In progress | Oracle 19c source on RDS ready for CDC (Free can't be a DMS CDC source): archivelog, supplemental logging, required network encryption, least-privilege DMS user |
 | Validation | `06-validation` | Planned | Row counts and checksums |
 | Performance | `07-performance` | Planned | Statistics and implicit type conversions after the migration |
 | Cutover | `08-cutover` | Planned | Controlled switch with a tested rollback plan |
@@ -43,6 +43,7 @@ package that opens and closes tickets. The schema was built with the features th
 | Oracle AI Database 26ai Free (23.26.4) | Podman container on the `ora` VM of [lab-dba](https://github.com/rogerioabe/lab-dba) |
 | Ora2Pg 25.0 | Same VM, with Oracle Instant Client 23 |
 | PostgreSQL 18 | Test target on the same VM; RDS PostgreSQL for the DMS steps |
+| Oracle Database 19c SE2 (RDS, License Included) | Source of the DMS steps, built by Terraform in [`05-dms`](05-dms/) |
 
 ## Security by default
 
