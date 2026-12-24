@@ -1,0 +1,39 @@
+{
+  "rules": [
+    {
+      "rule-type": "selection", "rule-id": "1", "rule-name": "include-helpdesk",
+      "object-locator": { "schema-name": "HELPDESK", "table-name": "%" },
+      "rule-action": "include"
+    },
+    {
+      "rule-type": "selection", "rule-id": "2", "rule-name": "exclude-temporary-table",
+      "object-locator": { "schema-name": "HELPDESK", "table-name": "TMP_SLA_REPORT" },
+      "rule-action": "exclude"
+    },
+    {
+      "rule-type": "transformation", "rule-id": "3", "rule-name": "schema-lowercase",
+      "rule-target": "schema",
+      "object-locator": { "schema-name": "HELPDESK" },
+      "rule-action": "convert-lowercase"
+    },
+    {
+      "rule-type": "transformation", "rule-id": "4", "rule-name": "table-lowercase",
+      "rule-target": "table",
+      "object-locator": { "schema-name": "HELPDESK", "table-name": "%" },
+      "rule-action": "convert-lowercase"
+    },
+    {
+      "rule-type": "transformation", "rule-id": "5", "rule-name": "column-lowercase",
+      "rule-target": "column",
+      "object-locator": { "schema-name": "HELPDESK", "table-name": "%", "column-name": "%" },
+      "rule-action": "convert-lowercase"
+    },
+    {
+      "rule-type": "transformation", "rule-id": "6", "rule-name": "sla-hours-integer",
+      "rule-target": "column",
+      "object-locator": { "schema-name": "HELPDESK", "table-name": "TICKETS", "column-name": "SLA_HOURS" },
+      "rule-action": "change-data-type",
+      "data-type": { "type": "int4" }
+    }
+  ]
+}

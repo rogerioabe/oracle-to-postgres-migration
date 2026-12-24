@@ -8,3 +8,5 @@
 *.tfplan
 crash.log
 backend.hcl
+# Downloaded CA bundles (public, fetched again by the README steps)
+*.pem

@@ -1,0 +1,17 @@
+{
+  "TargetMetadata": {
+    "SupportLobs": true,
+    "FullLobMode": false,
+    "LimitedSizeLobMode": true,
+    "LobMaxSize": 32
+  },
+  "FullLoadSettings": {
+    "TargetTablePrepMode": "DO_NOTHING"
+  },
+  "ControlTablesSettings": {
+    "ControlSchema": "dms_control"
+  },
+  "Logging": {
+    "EnableLogging": true
+  }
+}
