@@ -15,7 +15,7 @@ The migrated database is the source of the final project of the lab, a secure RA
 | Schema conversion | [`02-schema`](02-schema/) | Done | Types decided from the data, identity instead of sequence + trigger; Oracle and PostgreSQL match on every check, `SUM(cost)` to the cent |
 | PL/SQL conversion | [`03-code`](03-code/) | Done | Package as a schema with definer rights; session state, autonomous transaction and global temporary table redesigned; each change proven by a test |
 | Behavior tests | [`04-behavior`](04-behavior/) | Done | Eight differences proven on both databases; empty strings blocked again with CHECK constraints; converted code scanned |
-| Data migration | [`05-dms`](05-dms/) | In progress | Oracle 19c source on RDS ready for CDC (Free can't be a DMS CDC source): archivelog, supplemental logging, required network encryption, least-privilege DMS user |
+| Data migration | [`05-dms`](05-dms/) | In progress | Full load + CDC running from RDS for Oracle 19c to RDS PostgreSQL 18; a type decision from the schema step had to be repeated in DMS (`NUMBER` arrives with scale 10) |
 | Validation | `06-validation` | Planned | Row counts and checksums |
 | Performance | `07-performance` | Planned | Statistics and implicit type conversions after the migration |
 | Cutover | `08-cutover` | Planned | Controlled switch with a tested rollback plan |
