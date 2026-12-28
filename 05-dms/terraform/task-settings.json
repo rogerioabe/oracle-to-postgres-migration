@@ -13,5 +13,9 @@
   },
   "Logging": {
     "EnableLogging": true
+  },
+  "ValidationSettings": {
+  "EnableValidation": true,
+  "ThreadCount": 5
   }
 }
