@@ -39,10 +39,9 @@ systems run today. Design choices:
 | `terraform/dms_network.tf` | `lab-dms` security group (no inbound; outbound only to 1521, 5432 and 443), Secrets Manager interface endpoint, replication subnet group in two AZs |
 | `terraform/dms.tf` | RDS CA imported for `verify-full`, `dms.t3.small` replication instance (private, pinned engine), Oracle source and PostgreSQL target endpoints, full load + CDC task |
 | `terraform/table-mappings.json` | schema `HELPDESK` without the temporary table; names to lower case; `SLA_HOURS` as `int4` |
-| `terraform/task-settings.json` | limited LOB mode (32 KB), `TargetTablePrepMode = DO_NOTHING`, control tables in `dms_control`, logging on |
+| `terraform/task-settings.json` | limited LOB mode (32 KB), `TargetTablePrepMode = DO_NOTHING`, control tables in `dms_control`, logging on, data validation on (results in [`06-validation`](../06-validation/)) |
 | `sql/05_target_db.sql` | `helpdesk_owner` (`NOLOGIN`), database `helpdesk` with no `PUBLIC` access |
 | `sql/06_target_grants.sql` | `dms_target`: DML on the migrated tables and its own control schema, nothing else |
-| `sql/07_fingerprint_oracle.sql`, `sql/07_fingerprint_pg.sql` | the same 12 column fingerprints on both databases, same output format (sums, longest text, NULL counts, first and last date) |
 
 ## Security by default
 
@@ -144,58 +143,6 @@ systems run today. Design choices:
     was stopped. Normal for Oracle; validation must compare rows, never ID continuity.
   - At start, DMS logs `ORA-00942` and "Database is not AWS RDS Oracle instance": its RDS detection query needs an
     object the DMS user cannot see. Full load and CDC were not affected.
-
-## Lesson 26c checks: validation in three layers
-
-The environment was rebuilt from code for this lesson (network, RDS PostgreSQL, RDS for Oracle, DMS), and the
-task ran with `ValidationSettings.EnableValidation = true`. The `SLA_HOURS` rule from lesson 26b was already in
-the mappings, so `tickets` loaded on the first try.
-
-| Layer | What it compares | Tells you |
-|---|---|---|
-| Row counts | rows per table | rows lost or duplicated |
-| Column fingerprints | sums, longest text, NULL counts, first and last date | **which column** changed |
-| DMS validation | each row against the row with the same key | **which row** changed |
-
-- DMS validation after the full load: all 7 tables `Validated`, 0 pending, 0 failed.
-- Column fingerprints (`sql/07_fingerprint_*.sql`), identical on both databases:
-
-  | Metric | Oracle | PostgreSQL |
-  |---|---:|---:|
-  | `tickets.rows` | 200 | 200 |
-  | `tickets.sum_cost` | 52572.50 | 52572.50 |
-  | `tickets.sum_sla_hours` | 4128 | 4128 |
-  | `tickets.null_closed_at` | 134 | 134 |
-  | `tickets.min_opened_at` | 2026-11-28 17:19:46 | 2026-11-28 17:19:46 |
-  | `tickets.max_opened_at` | 2026-12-28 16:04:06 | 2026-12-28 16:04:06 |
-  | `tickets.null_description` | 0 | 0 |
-  | `tickets.max_len_description` | 25 | 25 |
-  | `kb_articles.max_len_body` | 53 | 53 |
-  | `comments.null_body` | 20 | 20 |
-  | `comments.max_len_body` | 13 | 13 |
-  | `audit_log.rows` | 266 | 266 |
-
-  `sum_cost` equal to the cent proves the `NUMBER` carried with scale 10 rounded nothing; equal dates prove no
-  time zone shift.
-- **Planted drift.** One cent changed directly on the target (`ticket_id = 1005`), outside DMS:
-  - row counts: still equal;
-  - DMS validation: still `Validated`, because it only checks what the task moves;
-  - column fingerprint: `tickets.sum_cost` became `52572.51` on PostgreSQL. Found **which column**;
-  - DMS revalidation (`reload-tables --reload-option validate-only`, compares without reloading):
-    `Mismatched records`, 1 failure, with the exact row:
-    `RECORD_DIFF`, key `1005`, `[{'COST': '320.22'}, {'cost': '320.23'}]`. Found **which row**.
-  - After undoing the change and revalidating, the table went back to `Validated`.
-- Findings:
-  - The failures table is `awsdms_validation_failures_v2` (the documentation names `_v1`), created in the
-    control schema `dms_control` as soon as validation starts, owned by `dms_target`. Read it with the DMS
-    account; the application owner gets `permission denied`, by design.
-  - The failures table is a **history**: the row stays after the data is fixed and revalidated. The current
-    state is `ValidationState` in the table statistics.
-  - A mismatch first shows as `Pending records`: DMS waits and compares again before declaring a failure,
-    because during CDC a difference can be a change still on its way.
-  - The same question needs different SQL on each database: Oracle's `COUNT()` doesn't accept a `CLOB`
-    (`ORA-00932`), so the source counts `NULL`s with `SUM(CASE WHEN ... IS NULL ...)`.
-  - `information_schema.tables` hides tables the current role has no privilege on; `pg_tables` shows them all.
 
 ## Reproduce
 
