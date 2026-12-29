@@ -17,7 +17,7 @@ The migrated database is the source of the final project of the lab, a secure RA
 | Behavior tests | [`04-behavior`](04-behavior/) | Done | Eight differences proven on both databases; empty strings blocked again with CHECK constraints; converted code scanned |
 | Data migration | [`05-dms`](05-dms/) | Done | Full load + CDC from RDS for Oracle 19c to RDS PostgreSQL 18; a type decision from the schema step had to be repeated in DMS (`NUMBER` arrives with scale 10); foreign keys created after the load as an orphan check |
 | Validation | [`06-validation`](06-validation/) | Done | Three layers: row counts, column fingerprints on both databases, DMS row-by-row; a planted one-cent drift was caught down to the exact row |
-| Performance | `07-performance` | Planned | Statistics and implicit type conversions after the migration |
+| 07-performance | In progress | Part 1 done: DMS copied rows but not statistics, so 4 of 7 tables had none, and a numeric bind silently skipped the primary key index (0.12 ms → 148 ms). Part 2 next: replay of business operations on Oracle and PostgreSQL, compared one by one. |
 | Cutover | `08-cutover` | Planned | Controlled switch with a tested rollback plan |
 
 ## The source system
