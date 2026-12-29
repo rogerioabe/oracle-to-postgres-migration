@@ -78,7 +78,7 @@ DMS copies rows, not statistics. Right after the full load and CDC, `stats_check
 
 Without statistics, the planner used a default selectivity and was wrong by more than 300 times. It chose the index for a query that reads almost the whole table. After `ANALYZE`, `pg_stats` showed `CLOSED` at 0.989 and `OPEN` at 0.011, and the planner switched to a full scan.
 
-**About the time:** the first run read 836 blocks from disk (`shared read=836`), and the second found everything in cache (`shared hit=7353`). Part of the gain comes from the cache, not only from the plan. For a fair timing, run each query a few times and compare the warm runs. Part 2 (the replay) does this.
+**About the time:** the table was in cache in both runs (`shared hit=7353`). Only the first run read the index from disk (836 blocks, about 9 ms of I/O), so the cache explains about 9 ms of the 112 ms difference. The rest comes from the plan. For a fair timing in general, run each query a few times and compare the warm runs. Part 2 (the replay) does this.
 
 PostgreSQL 18 details seen in this output: `EXPLAIN ANALYZE` shows buffers by default, `actual rows` has two decimal places, and `Index Searches` is a new line.
 
