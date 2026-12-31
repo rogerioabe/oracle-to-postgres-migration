@@ -190,6 +190,48 @@ and no statement is measured before its conversion is proved.
 | 4. Prove | `replay/prove.py` | Runs each pair with the same captured binds and compares the results: only `match` goes on |
 | 5. Replay | `replay/replay.py` | Runs each proved statement 50 times on both databases and compares the time measured inside each one |
 
+### How to run
+
+Prerequisites: the DMS full load and CDC done, the task stopped, both SSM tunnels open (1521 and 5432), and on the
+ctl host Python 3 with `oracledb` and `psycopg`, the Oracle Instant Client (thick mode, required by NNE) and
+Ora2Pg 25.0. The scripts read the passwords from Secrets Manager at run time; only the ARNs are passed.
+
+```bash
+# Once per environment: volume, statistics and the PostgreSQL extensions
+orasql "$MASTER" 07-performance/replay/scale_oracle.sql
+orasql "$MASTER" <<'SQL'
+EXEC DBMS_STATS.GATHER_SCHEMA_STATS('HELPDESK')
+SQL
+pgrds "$PG_MASTER" helpdesk -c 'SET ROLE helpdesk_owner' -c 'VACUUM (ANALYZE) helpdesk.tickets'
+pgrds "$PG_MASTER" helpdesk -c 'SET ROLE helpdesk_owner' \
+  -c 'CREATE SCHEMA monitor' -c 'GRANT USAGE, CREATE ON SCHEMA monitor TO pgadmin'
+pgrds "$PG_MASTER" helpdesk -c 'CREATE EXTENSION pg_stat_statements SCHEMA monitor' \
+  -c 'CREATE EXTENSION pgstattuple SCHEMA monitor'
+
+export ORA_SECRET="$MASTER" PG_SECRET="$PG_MASTER" PG_HOST PG_CA
+
+# 1. Load: production on Oracle (in a real project, the users do this)
+python3 07-performance/replay/legacy_app.py
+
+# 2. Capture right after the load (the shared pool forgets)
+MIN_EXECS=5 python3 07-performance/replay/capture.py
+
+# 3. Convert: Ora2Pg drafts in capture/pg/ (files already there are kept)
+07-performance/replay/convert.sh
+
+# 4. Prove; fix every error or MISMATCH in capture/pg/ and prove again, until all match
+python3 07-performance/replay/prove.py
+
+# 5. Replay the proved statements; the report goes to replay/report.md
+python3 07-performance/replay/replay.py
+
+# Bloat of the LOB tables, before and after a fix
+pgrds "$PG_MASTER" helpdesk -f 07-performance/bloat_check.sql
+```
+
+A fix (an index, a `VACUUM FULL`) needs only step 5 again. A change in a reviewed SQL file needs steps 4 and 5.
+A new capture needs steps 2 to 5.
+
 Setup: 100,200 tickets on both databases (counts by status equal), DMS task stopped, `DBMS_STATS` on Oracle and
 `VACUUM (ANALYZE)` on PostgreSQL. Instances: Oracle on `db.t3.small` (2 vCPU, 2 GiB), PostgreSQL on
 `db.t4g.micro` (2 vCPU Graviton, 1 GiB): PostgreSQL had half the memory. The source is Standard Edition 2,
