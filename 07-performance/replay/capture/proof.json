@@ -1,0 +1,37 @@
+{
+  "0kyzyrpdkpgbc": {
+    "action": "status_dashboard",
+    "status": "match",
+    "detail": "3 rows"
+  },
+  "c8qtx0m8a8qcz": {
+    "action": "sla_breaches",
+    "status": "match",
+    "detail": "1 rows"
+  },
+  "antdbzu4kqgf6": {
+    "action": "open_by_customer",
+    "status": "match",
+    "detail": "20 rows"
+  },
+  "6svwru0anncsg": {
+    "action": "get_ticket",
+    "status": "match",
+    "detail": "1 rows"
+  },
+  "bmwmn3b4z8xfc": {
+    "action": "ticket_thread",
+    "status": "match",
+    "detail": "0 rows"
+  },
+  "fxx501u6bjpu2": {
+    "action": "kb_search",
+    "status": "match",
+    "detail": "1 rows"
+  },
+  "10bhdjp6rksjz": {
+    "action": "category_tree",
+    "status": "match",
+    "detail": "5 rows"
+  }
+}

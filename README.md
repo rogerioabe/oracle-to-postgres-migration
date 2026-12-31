@@ -17,7 +17,7 @@ The migrated database is the source of the final project of the lab, a secure RA
 | Behavior tests | [`04-behavior`](04-behavior/) | Done | Eight differences proven on both databases; empty strings blocked again with CHECK constraints; converted code scanned |
 | Data migration | [`05-dms`](05-dms/) | Done | Full load + CDC from RDS for Oracle 19c to RDS PostgreSQL 18; a type decision from the schema step had to be repeated in DMS (`NUMBER` arrives with scale 10); foreign keys created after the load as an orphan check |
 | Validation | [`06-validation`](06-validation/) | Done | Three layers: row counts, column fingerprints on both databases, DMS row-by-row; a planted one-cent drift was caught down to the exact row |
-| 07-performance | [`07-performance`](07-performance) | Done | DMS copied rows but not statistics, and a numeric bind silently skipped the primary key index. A replay of 7 business operations on both databases found a table doubled by the CDC LOB writes and a report reading 100,000 rows for 2% of them: after the fixes, 6 operations faster than on Oracle, 1 slower and accepted. |
+| 07-performance | [`07-performance`](07-performance) | Done | DMS copied rows but not statistics, and a numeric bind silently skipped the primary key index. Statements captured from Oracle, converted by Ora2Pg, reviewed and proved equal were replayed on both databases: a table doubled by the CDC LOB writes and a report reading 100,000 rows for 2% of them were fixed, leaving 6 operations faster than on Oracle and 1 slower and accepted. |
 | Cutover | `08-cutover` | Planned | Controlled switch with a tested rollback plan |
 
 ## The source system

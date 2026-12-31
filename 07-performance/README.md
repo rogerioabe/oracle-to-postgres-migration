@@ -7,7 +7,7 @@ This step has two parts:
 | Part | Lesson | What it proves | Status |
 | --- | --- | --- | --- |
 | 1. Statistics and types | 26d | The planner has correct statistics, and no query loses its index to a type conversion | Done |
-| 2. Workload replay | 26e | The same business operations, run on Oracle and on PostgreSQL, compared one by one: what got faster, what got slower, and the plan behind each regression | Done |
+| 2. Workload replay | 26e | The same business operations, captured from Oracle, converted, proved and run on both databases: what got faster, what got slower, and the plan behind each regression | Done |
 
 ## Files
 
@@ -22,6 +22,17 @@ This step has two parts:
 | `replay/tuning.sql` | The partial index the replay showed was needed (applied at cutover) |
 | `replay/report_before_tuning.md` | The first replay report, before any fix: `sla_breaches` 3.2× slower on a bloated table |
 | `replay/report.md` | The final replay report, after the fixes |
+| `bloat_check.sql` | Measures, with pgstattuple, the live rows, dead rows and free space of the tables with LOB columns |
+| `replay/scale_oracle.sql` | Adds 100,000 tickets on the Oracle source; CDC carries them to PostgreSQL |
+| `replay/common.py` | Connections, secrets and the captured workload, shared by the scripts below |
+| `replay/legacy_app.py` | Stage 1: stands in for production on Oracle |
+| `replay/capture.py` | Stage 2: captures the application's statements and binds from `V$SQL` |
+| `replay/convert.sh` | Stage 3: Ora2Pg drafts; reviewed files are kept |
+| `replay/prove.py` | Stage 4: same binds on both databases, results compared |
+| `replay/replay.py` | Stage 5: measures the proved statements and writes `report.md` |
+| `replay/tuning.sql` | The partial index the replay showed was needed (applied at cutover) |
+| `replay/capture/` | The captured and converted SQL, `workload.json` and `proof.json` (`binds.json` is git-ignored) |
+| `replay/report_before_tuning.md`, `replay/report.md` | The first and the final replay reports |
 
 ## How to run
 
@@ -166,6 +177,92 @@ The first run, before any fix, is in [`replay/report_before_tuning.md`](replay/r
   counted and none recorded in the failures table: the validator could not compare in time. Row counts by status
   proved the data equal on both sides.
 
+## Part 2 results: capture, convert, prove and replay (31 Dec 2026)
+
+The list of statements is not written by hand. It comes from what the application really runs on Oracle,
+and no statement is measured before its conversion is proved.
+
+| Stage | File | What it does |
+| --- | --- | --- |
+| 1. Load | `replay/legacy_app.py` | Stands in for production: 500 screen openings on Oracle with random inputs and different weights, identified by `module` and `action` |
+| 2. Capture | `replay/capture.py` | Reads `V$SQL` for the application's module (top statements by total time, `MIN_EXECS`) and the bind values sampled in `V$SQL_BIND_CAPTURE` |
+| 3. Convert | `replay/convert.sh` | Ora2Pg drafts each statement (`-t QUERY -i`, no Oracle connection); then a review, by a person with AI help. A reviewed file is never overwritten |
+| 4. Prove | `replay/prove.py` | Runs each pair with the same captured binds and compares the results: only `match` goes on |
+| 5. Replay | `replay/replay.py` | Runs each proved statement 50 times on both databases and compares the time measured inside each one |
+
+Setup: 100,200 tickets on both databases (counts by status equal), DMS task stopped, `DBMS_STATS` on Oracle and
+`VACUUM (ANALYZE)` on PostgreSQL. Instances: Oracle on `db.t3.small` (2 vCPU, 2 GiB), PostgreSQL on
+`db.t4g.micro` (2 vCPU Graviton, 1 GiB): PostgreSQL had half the memory. The source is Standard Edition 2,
+so AWR and SQL Tuning Sets are not available: the capture uses `V$SQL`.
+
+### Conversion and proof
+
+| Statement | Production executions | Ora2Pg draft | Proof | Review |
+| --- | ---: | --- | --- | --- |
+| get_ticket | 191 | `(+)` → `LEFT OUTER JOIN` | match | none |
+| ticket_thread | 111 | unchanged | match | none |
+| open_by_customer | 106 | `ROWNUM` → `LIMIT` | match | none |
+| status_dashboard | 30 | unchanged | match | none |
+| kb_search | 30 | `:1` → `$1` | match | none |
+| category_tree | 33 | `CONNECT BY` → `WITH RECURSIVE` | `error`: `column reference "category_id" is ambiguous` | Rewritten: table aliases, the level from the CTE column, `parent_id IS NULL` instead of `coalesce(parent_id::text, '') = ''` |
+| sla_breaches | 22 | `SYSDATE - opened_at` → `statement_timestamp() - opened_at` | `error`: `operator does not exist: interval > integer` | Rewritten: `extract(epoch FROM localtimestamp(0) - opened_at) / 3600` |
+
+Ora2Pg got 5 of 7 right. The 2 it got wrong depend on meaning, not syntax: date arithmetic, and `LEVEL` in a
+hierarchy. The proof caught both before any timing.
+
+### Final report
+
+The first run, before any fix, is in [`replay/report_before_tuning.md`](replay/report_before_tuning.md).
+
+| Operation | Production executions | Oracle ms/exec | PostgreSQL ms/exec | PG / Oracle | Oracle blocks/exec | PG blocks/exec | Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| status_dashboard | 30 | 8.889 | 13.464 | 1.51 | 577.3 | 126.0 | slower, accepted |
+| sla_breaches | 22 | 8.566 | 1.307 | 0.15 | 1004.0 | 9.0 | faster (after the fixes) |
+| open_by_customer | 106 | 0.358 | 0.192 | 0.54 | 138.1 | 129.0 | faster |
+| get_ticket | 191 | 0.117 | 0.045 | 0.38 | 7.0 | 5.0 | faster |
+| ticket_thread | 111 | 0.130 | 0.047 | 0.36 | 6.0 | 2.0 | faster |
+| kb_search | 30 | 0.122 | 0.033 | 0.27 | 6.2 | 1.0 | faster |
+| category_tree | 33 | 0.186 | 0.095 | 0.51 | 6.0 | 2.0 | faster |
+
+### How each regression was found and fixed
+
+| Step | What showed it | Cause | Fix |
+| --- | --- | --- | --- |
+| 1 | `sla_breaches` 10× slower; PostgreSQL read 3,214 blocks against 1,004 | `n_tup_upd` = 100,000 for 100,000 tickets loaded by CDC: DMS writes each row of a LOB table twice (INSERT, then the LOB with an UPDATE). Autovacuum cleaned the dead rows on its own, but `pgstattuple` still showed 48.8% free space: `VACUUM` does not give pages back | `VACUUM (FULL, ANALYZE)`: 3,214 → 1,615 pages, free space 48.8% → 1.4% |
+| 2 | (yesterday) `status_dashboard` switched from an index-only scan to a full scan after the `VACUUM FULL` | `VACUUM FULL` writes a new table with an empty visibility map | A plain `VACUUM (ANALYZE)` right after it |
+| 3 | `sla_breaches` still about 2× slower on the compacted table | The report reads 100,000 rows to find the 2% that are not closed | Partial index `(opened_at, sla_hours) WHERE status <> 'CLOSED'` (`tuning.sql`): index-only scan, 9 blocks, 8.6 ms on Oracle → 1.3 ms on PostgreSQL |
+| 4 | `status_dashboard` 1.3× to 1.5× slower in every run | PostgreSQL reads fewer blocks (126 against 577) but aggregates 100,000 rows one by one | Accepted: 30 executions, a few ms on a dashboard. If it ran thousands of times a minute, the fix would be pre-computed totals |
+
+### Findings
+
+- **The list comes from the database, not from the DBA.** On SE2, `V$SQL` only holds what is still in the shared
+  pool: an hour after the load, the application's cursors had gone (200 executions became 3). Capture right after
+  the period that matters, and more than once.
+- **The capture finds what nobody would list.** It picked up the application's start-up query (all 100,200 tickets,
+  run once), which would have made the replay take an hour through the tunnel. `MIN_EXECS` keeps one-off loads out;
+  a rare but important report is captured in its own window.
+- **The tools must not touch the capture.** `prove.py` runs the application's exact text, so it added executions to
+  the application's cursors; a `/* prove */` comment gives it its own `sql_id`.
+- **Ora2Pg does the mechanics, the proof does the trust.** AI help in the review is fine with two rules: only the
+  SQL text and the error go to it, never bind values; and nothing is accepted without a `match`.
+- **`binds.json` is not committed:** in a real project, bind values are production data.
+- **Measure inside the database.** Through the SSM tunnel, every operation cost about 70 ms per round trip on both
+  sides on the client; the server time showed the real differences.
+- **`pg_stat_statements` drops a comment placed before the statement** and ignores comments when it groups: the tag
+  goes at the end of the SQL, and the statistics are reset after the warm-up.
+- **Plan a bloat check after CDC on LOB tables.** `bloat_check.sql` (pgstattuple) measures it exactly; autovacuum
+  being on is not enough. The cutover needs `VACUUM FULL` (or `pg_repack`) and then a plain `VACUUM`.
+- **A tiny table always looks empty:** `kb_articles` shows 95% free space because its 3 rows use one page. Read
+  `free_percent` together with the number of pages.
+- **One run is not a verdict.** Yesterday, one of five runs was spikes from the small burstable instance; the script
+  says `noisy` when the standard deviation is larger than the mean.
+- **The fix can beat the source:** the partial index has no direct Oracle equivalent and made the slowest report
+  6 times faster than on Oracle.
+- **Client side, Oracle needed two round trips for results over 2 rows** (`prefetchrows = 2`): with a 70 ms tunnel,
+  `open_by_customer`, `status_dashboard` and `category_tree` took about 145 ms against 72 ms.
+- **DMS validation gave up on the 100,000-row transaction** (`Table error`, 1,000 failures counted, none recorded);
+  row counts by status proved the data equal.
+
 ## Checklist carried to the cutover (step 08)
 
 - Run `ANALYZE` on all migrated tables after the full load, and check with `stats_check.sql` that every table has statistics.
@@ -174,3 +271,6 @@ The first run, before any fix, is in [`replay/report_before_tuning.md`](replay/r
 - After the CDC load, check the size of tables with LOB columns; if bloated, run `VACUUM FULL` (or `pg_repack`), then a plain `VACUUM (ANALYZE)`.
 - Apply `replay/tuning.sql` (partial index for the SLA report).
 - Run the replay again on the final environment and keep the report.
+- After the CDC load, run `bloat_check.sql`; if a LOB table shows about 50% free space, run `VACUUM FULL` (or `pg_repack`), then a plain `VACUUM (ANALYZE)`.
+- Apply `replay/tuning.sql` (partial index for the SLA report).
+- Capture again from production close to the cutover, prove, and run the replay on the final environment.

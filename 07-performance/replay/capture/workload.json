@@ -1,0 +1,44 @@
+[
+  {
+    "sql_id": "0kyzyrpdkpgbc",
+    "action": "status_dashboard",
+    "executions": 30,
+    "ms_per_exec": 8.953
+  },
+  {
+    "sql_id": "c8qtx0m8a8qcz",
+    "action": "sla_breaches",
+    "executions": 22,
+    "ms_per_exec": 6.676
+  },
+  {
+    "sql_id": "antdbzu4kqgf6",
+    "action": "open_by_customer",
+    "executions": 106,
+    "ms_per_exec": 0.273
+  },
+  {
+    "sql_id": "6svwru0anncsg",
+    "action": "get_ticket",
+    "executions": 191,
+    "ms_per_exec": 0.09
+  },
+  {
+    "sql_id": "bmwmn3b4z8xfc",
+    "action": "ticket_thread",
+    "executions": 111,
+    "ms_per_exec": 0.128
+  },
+  {
+    "sql_id": "fxx501u6bjpu2",
+    "action": "kb_search",
+    "executions": 30,
+    "ms_per_exec": 0.352
+  },
+  {
+    "sql_id": "10bhdjp6rksjz",
+    "action": "category_tree",
+    "executions": 33,
+    "ms_per_exec": 0.245
+  }
+]

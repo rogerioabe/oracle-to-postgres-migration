@@ -10,3 +10,4 @@ crash.log
 backend.hcl
 # Downloaded CA bundles (public, fetched again by the README steps)
 *.pem
+07-performance/replay/capture/binds.json
